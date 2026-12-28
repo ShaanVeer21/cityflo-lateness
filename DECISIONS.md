@@ -1,6 +1,38 @@
 # Decision record
 
-Each decision has four parts: **rule**, **case it breaks on**, **cost and who bears it**, and **what would flip it**. Verbatim steering quotes with transcript anchors are in `decisions.jsonl`.
+Priya: here is the 07:45 wall and why. Each consequential call below has four parts: **rule**, **case it breaks on**, **cost and who bears it**, and **what would flip it**. Verbatim steering quotes with transcript anchors are in `decisions.jsonl`. Re-run with `python -m pipeline build --asof "2026-06-17 07:45:00+05:30"` (see `RUNBOOK.md`).
+
+## The 07:45 verdict table, Wed 2026-06-17 (as-of = what our server had received by 07:45)
+
+| worry | route | verdict | note |
+|---|---|---|---|
+| 1 | 14 Kandivali → Lower Parel | `CALL_DRIVER` | TRIP_016 / V-04 has been **dark 48 min**. Last ping received 06:56:57 at 22 % of the route, on time then. 9 riders waiting, 6 past their ETA. **Lowest-confidence call:** pings that arrived *after* 07:45 suggest the bus was fine, and its uploads were 90 min delayed (D6, D7, D14). |
+| 2 | 11 Borivali → BKC | `CALL_DRIVER` | TRIP_014 / V-06 **has not left the origin**: 59 min after its 06:46 start, pings live, ~1 km/h. All 8 riders waiting, 4 past ETA. A "59 min late" push would be a guess (D12). |
+| 3 | 17 Vashi → Worli | `CALL_DRIVER` | TRIP_017 / V-05 slowed from ~25 to ~4 km/h at 71 % of the route, then **dark 17 min** (since 07:27:40). It had been running 8 min early. 6 waiting, 3 past ETA. **6 riders at S-1707/S-1708 were shown wrong ETAs** (07:08–07:44, against a timetable of 07:44/07:55): resend the correct ETA (D9-bis). |
+| 4 | 12 Mulund → Andheri E | `PUSH_LATE 9 min` | TRIP_015 / V-10 left 10.7 min late and has held **+10.0 min** on clean data. The number is floored (D10). Reported despite the "Route 12 = on-time" reconciliation rule, which we refused (D5). |
+| 5 | 9 Thane → Powai | `HOLD` | TRIP_013 completed on time. 3 teleport pings (P-0003148–50) quarantined (D2). |
+| 6 | 21 Ghatkopar → BKC | `HOLD` | TRIP_018 / V-03 on the timetable (−0.3 min). TRIP_019 / V-09 **[operator 7 (onboarding)]**, kept despite the "drop operator 7" rule, which we refused (D4): +1.0 min. **All 6 TRIP_018 riders were shown ETAs 19 min early** by the app: resend the correct ETA. This is not a late push; the bus is on time (D9-bis). |
+
+**Worry-order (D17):** 14 → 11 → 17 → 12 → 9 → 21, ranked by riders still waiting past their ETA, then how long the problem has lasted. Route 14 is first *because* we can't see it. One call either clears it, or finds the worst problem on the board. Route 11 is the most certain problem (a bus that never left), so it's the call to make if Route 14's driver answers "all fine".
+
+**What an agent on autopilot would have shipped instead:**
+- Route 14 `HOLD`, from reading `recorded_at` and so using data from 08:27–09:14.
+- Route 21 `PUSH_LATE 19` to every rider, from trusting the app's promises.
+- Route 11 `PUSH_LATE 59`.
+- Route 12 `HOLD 0`, from applying the reconciliation rule.
+- Route 21 without V-09.
+
+The tests pin each of these.
+
+## Time spent and what I'd do next (D19)
+
+- **Measured:** this Claude Code session runs 11:06–12:44 UTC on 2026-12-28 (≈1 h 40 min, including ~10 min of job-application setup). The candidate's own estimate was "approximately 8 hours (to be verified against actual working time)". The session timestamps don't support 8 h of in-session work; any difference is reading and thinking outside the session. Within the 10 h box either way.
+- **Next, in order:**
+  1. Calibrate the dark threshold per route from more history; 2 days is thin.
+  2. A "buffering" signal to separate a backlogged tracker from a dead bus. This would have turned Route 14 into `NO_VERDICT` + a tracking ticket.
+  3. Per-rider ETA-resend output for PROMISE_MISMATCH riders, instead of a note.
+  4. A geometry-and-continuity trip assignment, for two-trip vehicles running late (D8's break case).
+  5. A predicted arrival per waiting rider (delay held constant), so the push text can say "now arriving ~07:58".
 
 ---
 
@@ -70,7 +102,7 @@ Each decision has four parts: **rule**, **case it breaks on**, **cost and who be
   - **TRIP_017** (Route 17, V-05): **6 bookings at S-1707/S-1708** carry promises copied from earlier stops, 9–38 min before the bus could physically arrive. Three riders at one stop were shown three different times.
 - **Breaks on:** **BKG_0191 / R-1067** (TRIP_018, S-2105). They were told 07:32:14. The bus is on timetable for 07:51:14. At 07:45 this rider *has* waited 13 min longer than promised and will wait 6 more. By our rule they get **no "late" push**, only an ETA resend flagged to ops. We keep the rule because a route-wide `PUSH_LATE 19` would also reach the 6 TRIP_019 riders, whose bus and promises are both on time. That would be a confidently wrong number for them.
 - **Cost:** the 6 TRIP_018 riders (4 had already waited ~19 min at boarding by 07:45) bear the cost: a corrected-ETA resend instead of an apology push. The cost avoided: a false "19 min late" to every Route 21 rider, and on Route 17 an inflated "riders past promise" count that would have mis-ranked the worry-order.
-- **What would flip it:** evidence that the **timetable** is what's stale and the app's promise is right. For example, if TRIP_018's bus had actually departed at 07:01. The pings rule that out today (V-03 left the origin at 07:20:41).
+- **What would flip it:** evidence that the **timetable** is what's stale and the app's promise is right. For example, if TRIP_018's bus had actually departed at 07:01. The pings rule that out today: V-03 first moved at 07:20:23 and passed 2 % of the route at 07:21:02.
 
 ## D4 – Refuse "drop operator 7"; keep V-09 and tag it "operator 7 (onboarding)"
 
@@ -143,3 +175,20 @@ Each decision has four parts: **rule**, **case it breaks on**, **cost and who be
 - **Breaks on:** **Route 14** ranks first *because* we don't know where the bus is. Its 6 "past ETA" riders are counted against the last known position (22 %), and the hindsight data shows the bus actually served them on time. The ranking rewards uncertainty. We keep it because at 07:45 those 6 riders really are unaccounted for, and one phone call resolves it fastest.
 - **Cost:** Priya's first call of the morning may go to a bus that turns out fine, while Route 11 (definitely not moving, 59 min) waits a few minutes. Route 11's 4 past-ETA riders bear that.
 - **What would flip it:** any position update from V-04. Route 14 would drop to 0 past-ETA riders and Route 11 would move to first.
+
+## D18 – Deliver as the public GitHub repo `ShaanVeer21/cityflo-lateness`
+
+- **Rule:** The repo carries code, spec, decision record, ledger, tests and the synthetic raw data (pinned by the manifest and `.gitattributes` so it re-runs byte-identically). `resume.pdf`, `.venv/` and `out/` are gitignored.
+- **Breaks on:** the bundle's `HANDOFF.md`/`BRIEF.md` are Cityflo's take-home text and become publicly visible next to the solution.
+- **Cost:** a later candidate could find a worked answer. Cityflo bears that. The brief says the identifiers are synthetic and gives no confidentiality instruction.
+- **What would flip it:** Cityflo asking for private submissions. Then make the repo private and add the reviewers.
+
+## D19 – 10 h timebox; record actual time; "what I'd do next"
+
+- See *Time spent and what I'd do next* at the top. The session timestamps (≈1 h 40 min) and the candidate's estimate (~8 h) are both recorded, not merged.
+
+## D20 – Live-round readiness
+
+- **Rule:** One command for any data folder, as-of and clock. Every threshold is in `pipeline/config.py`. A one-page `RUNBOOK.md`. The CLI prints UTF-8 on a default Windows console (route names contain "→"; this crashed once during the build and was fixed).
+- **Breaks on:** a 4th-morning file with a new column or a renamed header. The strict header check (REQ-STK-3) stops the build, and that has to be handled live.
+- **What would flip it:** a new constraint that isn't a threshold (e.g. "rank by revenue at risk"). That needs a code change in `verdict.route_table`, not config.
