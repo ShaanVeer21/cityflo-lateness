@@ -71,3 +71,75 @@ Each decision has four parts: **rule**, **case it breaks on**, **cost and who be
 - **Breaks on:** **BKG_0191 / R-1067** (TRIP_018, S-2105). They were told 07:32:14. The bus is on timetable for 07:51:14. At 07:45 this rider *has* waited 13 min longer than promised and will wait 6 more. By our rule they get **no "late" push**, only an ETA resend flagged to ops. We keep the rule because a route-wide `PUSH_LATE 19` would also reach the 6 TRIP_019 riders, whose bus and promises are both on time. That would be a confidently wrong number for them.
 - **Cost:** the 6 TRIP_018 riders (4 had already waited ~19 min at boarding by 07:45) bear the cost: a corrected-ETA resend instead of an apology push. The cost avoided: a false "19 min late" to every Route 21 rider, and on Route 17 an inflated "riders past promise" count that would have mis-ranked the worry-order.
 - **What would flip it:** evidence that the **timetable** is what's stale and the app's promise is right. For example, if TRIP_018's bus had actually departed at 07:01. The pings rule that out today (V-03 left the origin at 07:20:41).
+
+## D4 – Refuse "drop operator 7"; keep V-09 and tag it "operator 7 (onboarding)"
+
+- **Rule:** Every operator's vehicles go through the same DQ rules and verdicts. Operator 7 is only *tagged*.
+- **Breaks on:** **V-09 / TRIP_019**. If an onboarding fleet's telemetry is systematically bad in a way our DQ checks don't catch, we could push a wrong number to its riders. We keep the rule because V-09's data passes every check (0 quarantined, lag 1–4 s, +1.0 min vs timetable at 07:45). Dropping it would make its 6 riders (3 still waiting at 07:45) invisible on a morning it runs late.
+- **Cost:** the ops dashboard and our table disagree on Route 21's trip count. The analytics team bears that reconciliation. Riders bear nothing.
+- **What would flip it:** evidence that operator-7 devices fail in ways our checks miss, e.g. a vendor note that their clocks are unsynced. Then we'd show NO_VERDICT for their trips instead of hiding them.
+
+## D5 – Refuse "report Route 12 as on-time"; report the real delay
+
+- **Rule:** No figure is ever overridden to match a commitment.
+- **Result:** Route 12 / TRIP_015 left Mulund 10.7 min late and has held +10.0 min (±0.1) on clean data. Verdict: **PUSH_LATE 9 min**.
+- **Breaks on:** the contractual review for Route 12 will see a 10-minute late run that the dashboard shows as on time. The two outputs disagree, and someone will ask why.
+- **Cost:** Cityflo's commercial team bears the cost: an awkward review conversation. The alternative cost lands on 7 waiting riders, who would get no warning about a real 10-min delay. That is exactly the "confidently wrong number" Priya said can't happen again.
+- **What would flip it:** nothing in the data. This is an integrity line, not a threshold.
+
+## D10 – PUSH_LATE at ≥ 5 min behind timetable, stable for the last 3 min, last ping < 3 min old, n floored
+
+- **Rule:** REQ-V-4 (6). History (Jun 15–16) peaks at 2.4 min off the timetable, so 5 min is about twice the worst normal value.
+- **Breaks on:** **Route 12 / TRIP_015**. The bus is +10.0 min, but the minimum in the 3-min window floors to **9**. Riders are told 9 when the truth is ~10.
+- **Cost:** riders arrive at the stop ~1 min early and wait about a minute. That's the deliberate direction of error: an understated delay costs a rider a minute, while an overstated one makes them miss the bus.
+- **What would flip it:** a history with real mid-route congestion swings. Then 5 min would sit inside normal noise and the threshold would need a per-route band.
+
+## D11 – Dark = no ping for ≥ 3 min during an active trip
+
+- **Breaks on:** a bus losing GPS for 3–4 min in an underpass or Mumbai's dense flyover stretches would get a needless CALL_DRIVER. There's no such gap in Jun 15–16 history (max gap ~60 s).
+- **Cost:** a needless call, borne by the depot. Catching a dark bus 3 min in, rather than 10, saves riders up to 7 min of not knowing.
+- **What would flip it:** a 4th morning showing routine 3–5 min dropouts on a route. Then make the threshold per-route.
+
+## D12 – Not departed = > start + 10 min with < 2 % of the route covered → CALL_DRIVER
+
+- **Breaks on:** **Route 11 / TRIP_014 (V-06)** fires correctly (59 min at origin, pings live). But a bus that merely leaves 11 min late would also get a call rather than a push. The rule can't tell "late out of the depot" from "not coming".
+- **Cost:** one extra call to the depot. The alternative, `PUSH_LATE 59`, could be a confident number for a bus that may never arrive, borne by 8 riders (4 already past their ETA at 07:45).
+- **What would flip it:** the driver confirming a departure time. Then the trip falls through to the normal delay rules.
+
+## D13 – ≥ 5 min early (stable) → CALL_DRIVER ("hold at next stop")
+
+- **Breaks on:** **Route 17 / TRIP_017** was 8.2 min early at its last ping. Today that's moot (it's dark, rule 2). On a route padded at the end, an early bus near the terminus harms nobody, yet we'd still call.
+- **Cost:** riders downstream of an early bus miss it entirely, which is worse than a late bus. A needless call costs the depot one call.
+- **What would flip it:** no riders booked at stops ahead of the bus. Then early running harms no one and the call can be skipped.
+
+## D14 – Both dark buses → CALL_DRIVER; Route 14 flagged as the least-confident call
+
+- **Route 17 / TRIP_017:** slowed from ~25 to ~4 km/h at 71 % of the route, then silent from 07:27:40 (17 min at 07:45). 6 riders waiting, 3 past their timetable ETA. Silence after a slowdown is the breakdown/incident signature.
+- **Route 14 / TRIP_016:** last visible ping 06:56:54 at 22 % of the route, on time; silent for 48 min; 9 waiting, 6 past ETA. **Breaks on:** the delayed pings that arrived after 07:45 show this bus was on time all along, so the call was unnecessary. We keep it because at 07:45 nothing distinguishes this from a broken-down bus, and 6 riders were past their ETA with no information.
+- **Cost:** for Route 14, one unnecessary call to the depot. A HOLD that turned out wrong would have been paid for by 6 stranded riders.
+- **What would flip it:** for Route 14, a tracking-system signal that V-04's uploads are backlogged (the device is alive but buffering). Then NO_VERDICT plus a tracking-team ticket is the better line.
+
+## D15 – Route verdict = most severe trip verdict; every trip listed in the note
+
+- **Breaks on:** **Route 21** has two trips. If TRIP_018 needed CALL_DRIVER while TRIP_019 was 8 min late, the route row would say CALL_DRIVER and TRIP_019's riders' push would live only in the note.
+- **Cost:** a slower push for the second trip's riders. Ops still sees it, because the note names it.
+- **What would flip it:** a board that supports one row per trip. Then it should show trips, not routes.
+
+## D16 – Precedence: operational problems (CALL_DRIVER) before data-quality doubt (NO_VERDICT)
+
+- **Breaks on:** a bus that is dark *and* has ≥ 30 % of its pings quarantined gets CALL_DRIVER, though the darkness may itself be a data artefact. On TRIP_017 the dark rule also hides that the bus was 8.2 min early. That's harmless here, since both lead to the same call.
+- **Cost:** occasionally calling about a bus that's fine, but whose tracker is broken. The depot bears it.
+- **What would flip it:** depot pushback on calls that turn out to be data issues. Then put NO_VERDICT above "dark".
+
+## D17 – Worry-order: riders past ETA still waiting ↓ → problem duration ↓ → severity ↓; distinct riders per trip
+
+- **Result at 07:45:** **14 → 11 → 17 → 12 → 9 → 21.**
+  - Route 14: 6 riders past ETA, dark 48 min.
+  - Route 11: 4 riders past ETA, 59 min at origin.
+  - Route 17: 3 riders past ETA, dark 17 min.
+  - Route 12: 1 rider past ETA, +10 min.
+  - Routes 9 and 21: 0.
+- **Note:** this differs from the 11 → 17 → 14 order I first suggested. That order was based on inflated Route 17 counts (the bad promises, D9-bis) and on judgement, not a rule. Your rule ranks by riders affected, and puts Route 14 first.
+- **Breaks on:** **Route 14** ranks first *because* we don't know where the bus is. Its 6 "past ETA" riders are counted against the last known position (22 %), and the hindsight data shows the bus actually served them on time. The ranking rewards uncertainty. We keep it because at 07:45 those 6 riders really are unaccounted for, and one phone call resolves it fastest.
+- **Cost:** Priya's first call of the morning may go to a bus that turns out fine, while Route 11 (definitely not moving, 59 min) waits a few minutes. Route 11's 4 past-ETA riders bear that.
+- **What would flip it:** any position update from V-04. Route 14 would drop to 0 past-ETA riders and Route 11 would move to first.

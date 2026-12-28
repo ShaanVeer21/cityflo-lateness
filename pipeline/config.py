@@ -36,3 +36,19 @@ TRIP_WINDOW_AFTER_MIN = 60
 
 # --- D9-bis: lateness is measured against the timetable curve; promises are audited against it ---
 PROMISE_MISMATCH_S = 60                # |promised_eta - timetable ETA at that stop| above this -> PROMISE_MISMATCH
+
+# --- D10-D16: verdict rules (evaluated top-down, first match wins; D16) ---
+PUSH_MIN_LATE_MIN = 5.0          # D10: push only at >= 5 min behind timetable ...
+STABLE_WINDOW_MIN = 3.0          # ... held across every ping of the last 3 min ...
+FRESH_MAX_MIN = 3.0              # ... and the latest ping is < 3 min old; pushed n is floored
+DARK_MIN = 3.0                   # D11: no ping for >= 3 min during an active trip
+NOT_DEPARTED_GRACE_MIN = 10.0    # D12: past start + 10 min ...
+NOT_DEPARTED_FRAC = 0.02         # ... with < 2 % of the route covered
+EARLY_MIN = 5.0                  # D13: >= 5 min ahead of timetable (stable, same window)
+MIN_VALID_PINGS = 3              # D16 rule 4: fewer visible pings than this -> NO_VERDICT
+MAX_QUARANTINE_SHARE = 0.30      # D16 rule 4: >= 30 % of the vehicle's pings quarantined -> NO_VERDICT
+ARRIVED_FRAC = 0.98              # trip counts as completed once a ping reaches 98 % of the route
+SEVERITY = {"CALL_DRIVER": 3, "NO_VERDICT": 2, "PUSH_LATE": 1, "HOLD": 0}   # D15
+
+# --- D4: operators shown with a visibility tag (never filtered) ---
+OPERATOR_TAGS = {7: "operator 7 (onboarding)"}

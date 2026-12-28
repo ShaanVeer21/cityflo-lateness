@@ -72,3 +72,16 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-LATE-3 | Every booking gets `timetable_eta` at its boarding stop. `PROMISE_MISMATCH` = \|promised_eta − timetable_eta\| > 60 s. Mismatched bookings are **kept unchanged** (not quarantined) and listed in the report. |
 | REQ-LATE-4 | `effective_eta` = `timetable_eta` when the promise mismatches, otherwise `promised_eta`. The original `promised_eta` is preserved in `model_booking` for audit. |
 | REQ-LATE-5 | A mismatched promise never drives a lateness push. Affected riders and their correct timetable ETA appear in the route note so ops can resend it. |
+
+## §7 Verdicts (D4, D5, D10–D17)
+
+| id | requirement |
+|---|---|
+| REQ-V-1 | (D4) No operator is filtered. Vehicles of operators in `OPERATOR_TAGS` (operator 7) are tagged in the note. |
+| REQ-V-2 | (D5) Lateness figures are never overridden. No route-specific "on-time" convention is applied. |
+| REQ-V-3 | Trip state at as-of T uses only visible pings (REQ-CLK-1): last ping age, current `frac`, max `frac`, current delay, and stability over the last 3 min of pings. |
+| REQ-V-4 | (D16) Per trip, first match wins: (0) not started → HOLD; (1) no visible ping after start → CALL_DRIVER; (2) not arrived and last ping ≥ 3 min old (D11) → CALL_DRIVER; (3) > start + 10 min and max frac < 2 % (D12) → CALL_DRIVER; (4) < 3 visible pings or ≥ 30 % quarantined → NO_VERDICT; (5) every ping of the last 3 min ≥ 5 min early (D13) → CALL_DRIVER; (6) every ping of the last 3 min ≥ 5 min late and last ping < 3 min old (D10) → PUSH_LATE n, n = floor(min delay in window); (7) otherwise HOLD. |
+| REQ-V-5 | (D15) Route verdict = most severe trip verdict (CALL_DRIVER > NO_VERDICT > PUSH_LATE > HOLD). Several late trips → smallest n. The note lists every trip plus PROMISE_MISMATCH riders (with correct ETA) and visible clock-suspect pings. |
+| REQ-V-6 | (D17) Riders are counted as distinct `rider_id` per trip. *Waiting* = boarding stop ahead of the bus's last known position on a started, unfinished trip. *Past ETA* = waiting and `effective_eta ≤ T` (REQ-LATE-4). |
+| REQ-V-7 | (D17) Worry-order: riders past ETA (sum over the route's trips) ↓, then problem duration ↓, then severity ↓, then route id ↑. |
+| REQ-V-8 | Outputs `out/verdicts_<asof>_<clock>.csv` and `out/trip_state_<asof>_<clock>.csv` are deterministic. A re-run gives byte-identical files. |
