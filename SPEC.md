@@ -62,3 +62,13 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-TRIP-1 | A staged ping belongs to a trip of the same `vehicle_id` when `recorded_at` ∈ [scheduled_start − 30 min, scheduled_end + 60 min]. |
 | REQ-TRIP-2 | If several windows match, the trip with the nearest `scheduled_start` wins (tie → lowest `trip_id`). Each ping maps to at most one trip. |
 | REQ-TRIP-3 | Unassigned pings are kept in staging and listed in the report. Counts of assigned, unassigned and overlap-resolved pings are reported. |
+
+## §6 Lateness baseline and promise audit (D9 → D9-bis)
+
+| id | requirement |
+|---|---|
+| REQ-LATE-1 | Each assigned ping gets `along_m` (projection on the route's stop polyline), `frac = along_m / route length`, and `timetable_s = scheduled_start + frac × (scheduled_end − scheduled_start)`. |
+| REQ-LATE-2 | **Delay = `recorded_at − timetable_s`** (minutes behind the timetable at the bus's current position). The timetable is the source of truth for verdicts. |
+| REQ-LATE-3 | Every booking gets `timetable_eta` at its boarding stop. `PROMISE_MISMATCH` = \|promised_eta − timetable_eta\| > 60 s. Mismatched bookings are **kept unchanged** (not quarantined) and listed in the report. |
+| REQ-LATE-4 | `effective_eta` = `timetable_eta` when the promise mismatches, otherwise `promised_eta`. The original `promised_eta` is preserved in `model_booking` for audit. |
+| REQ-LATE-5 | A mismatched promise never drives a lateness push. Affected riders and their correct timetable ETA appear in the route note so ops can resend it. |

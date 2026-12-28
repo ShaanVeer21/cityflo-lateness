@@ -34,5 +34,5 @@ CLOCK_SUSPECT_MAX_S = 120             # received_at - recorded_at falls outside 
 TRIP_WINDOW_BEFORE_MIN = 30
 TRIP_WINDOW_AFTER_MIN = 60
 
-# --- D9: promised-ETA curve sanity ---
-PROMISE_VS_TIMETABLE_WARN_S = 60       # warn if a booking's promise strays from the linear timetable
+# --- D9-bis: lateness is measured against the timetable curve; promises are audited against it ---
+PROMISE_MISMATCH_S = 60                # |promised_eta - timetable ETA at that stop| above this -> PROMISE_MISMATCH
