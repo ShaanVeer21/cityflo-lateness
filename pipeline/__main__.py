@@ -14,6 +14,7 @@ import duckdb
 
 from . import config
 from .raw import IntegrityError, load_raw, table_fingerprint, verify_manifest, write_manifest
+from .model import build_model
 from .staging import check_conservation, check_keys, clock_suspects, id_collisions, stage_pings, stage_reference
 
 
@@ -32,6 +33,7 @@ def build(data: Path, manifest: Path) -> dict:
         check_keys(con)
         collisions = id_collisions(con)
         suspects = clock_suspects(con)
+        model_report = build_model(con)
         quarantined = [dict(zip(["src_row", "ping_id", "vehicle_id", "reasons", "off_route_m"], r)) for r in con.execute(
             "SELECT _src_row, ping_id, vehicle_id, reasons, round(off_route_m, 1) FROM quarantine_gps_pings ORDER BY _src_row").fetchall()]
         tables = [r[0] for r in con.execute("SELECT table_name FROM duckdb_tables() ORDER BY table_name").fetchall()]
@@ -39,6 +41,7 @@ def build(data: Path, manifest: Path) -> dict:
             "raw_manifest": pinned,
             "dq": {"ping_conservation": conservation, "quarantine_reason_counts": reason_counts,
                    "quarantined_pings": quarantined, "warnings": {"ID_COLLISION": collisions, "CLOCK_SUSPECT": suspects}},
+            "model": model_report,
             "tables": {t: {"rows": con.execute(f"SELECT count(*) FROM {t}").fetchone()[0],
                            "fingerprint": table_fingerprint(con, t)} for t in tables},
         }

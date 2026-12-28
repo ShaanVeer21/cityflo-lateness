@@ -52,3 +52,11 @@ Each decision has four parts: **rule**, **case it breaks on**, **cost and who be
 - **Breaks on:** the constant 5,400 s offset could just as well be a **device clock 90 min slow** as a 90-min upload delay. If the device clock is wrong, `recorded_at` is the wrong clock and the bus was really at those positions at 08:27–09:14, i.e. 90 min late. The data alone can't tell these apart. What argues for an upload delay: the positions continue smoothly from the 06:56 ping with no 90-min gap in the device clock, and the bus covered the route at a normal pace for 06:57–07:44 timetable times. We keep `recorded_at` and flag; under D6 these pings are invisible at 07:45 either way.
 - **Cost:** none at 07:45. On a later re-run (e.g. as-of 09:00) the flag is what stops anyone from trusting V-04's timeline unexamined.
 - **What would flip it:** evidence that V-04's device clock was off, for example from the vendor or a second sensor. Then event time for suspect runs would come from `received_at − typical lag`.
+
+## D8 – Ping → trip by vehicle + [start − 30 min, end + 60 min], nearest start wins
+
+- **Rule:** As in REQ-TRIP-1..3. All window bounds live in config.
+- **Result:** 4,459/4,459 staged pings assigned, 0 overlaps, 0 unassigned. Every vehicle runs one trip per morning in this extract.
+- **Breaks on:** a two-trip vehicle whose first trip runs very late. A ping from the late-running first trip at 08:05 sits nearer the *second* trip's 08:30 start than the first trip's 06:54 start, so it gets attributed to the second trip (crafted test `P-7000001`). The first trip would then look dark, and the second would look like it started early. We keep the rule because it's simple and correct whenever trips run within ~30 min of schedule. Every trip in the extract does.
+- **Cost:** on such a morning, a false CALL_DRIVER on the first trip and a misleading early start on the second, both borne by the depot. No false rider push, because a misattributed ping makes a trip look *dark*, not late.
+- **What would flip it:** a 4th morning with two-trip vehicles and big delays. Then assign by route geometry plus continuity of progress (a ping belongs to the trip whose progress it continues), not by nearest start.

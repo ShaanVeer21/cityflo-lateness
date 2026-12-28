@@ -29,3 +29,10 @@ REASON_CODES = ["BAD_TS", "SPEED_RANGE", "OFF_ROUTE", "DUPLICATE", "JUMP"]
 DEFAULT_CLOCK = "received"            # visibility: ping known iff received_at <= as-of (D6)
 CLOCK_SUSPECT_MIN_S = -30             # recorded_at drives event time (D7); flag (not drop) when
 CLOCK_SUSPECT_MAX_S = 120             # received_at - recorded_at falls outside [-30 s, +120 s]
+
+# --- D8: ping -> trip assignment window ---
+TRIP_WINDOW_BEFORE_MIN = 30
+TRIP_WINDOW_AFTER_MIN = 60
+
+# --- D9: promised-ETA curve sanity ---
+PROMISE_VS_TIMETABLE_WARN_S = 60       # warn if a booking's promise strays from the linear timetable

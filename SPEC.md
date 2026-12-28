@@ -54,3 +54,11 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-CLK-1 | (D6) A ping is **visible at as-of T** only if `received_at ≤ T`. `--clock recorded` exists only as a labelled counterfactual (`recorded_at ≤ T`) for showing the future-leak. |
 | REQ-CLK-2 | (D7) Event time (where the bus was, and when) is `recorded_at`. |
 | REQ-CLK-3 | (D7) `clock_lag_s = received_at − recorded_at`. `clock_suspect` = lag outside [−30 s, +120 s]. Suspect pings are **flagged, never dropped or modified**, and reported as `CLOCK_SUSPECT` runs per vehicle and day. |
+
+## §5 Ping → trip (D8)
+
+| id | requirement |
+|---|---|
+| REQ-TRIP-1 | A staged ping belongs to a trip of the same `vehicle_id` when `recorded_at` ∈ [scheduled_start − 30 min, scheduled_end + 60 min]. |
+| REQ-TRIP-2 | If several windows match, the trip with the nearest `scheduled_start` wins (tie → lowest `trip_id`). Each ping maps to at most one trip. |
+| REQ-TRIP-3 | Unassigned pings are kept in staging and listed in the report. Counts of assigned, unassigned and overlap-resolved pings are reported. |
