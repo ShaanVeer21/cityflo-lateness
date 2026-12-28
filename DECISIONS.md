@@ -128,7 +128,7 @@ The tests pin each of these.
 
 ## D11 – Dark = no ping for ≥ 3 min during an active trip
 
-- **Breaks on:** a bus losing GPS for 3–4 min in an underpass or Mumbai's dense flyover stretches would get a needless CALL_DRIVER. There's no such gap in Jun 15–16 history (max gap ~60 s).
+- **Breaks on:** **TRIP_016 (Route 14, V-04)**. The rule marks it dark from 06:59:57, 3 min after its last received ping (06:56:57), and at 07:45 it has been dark 48 min. The 145 pings that arrived 08:27–09:14 show the device was recording normally every ~20 s the whole time, and the bus was on time. So the rule fires on a bus that was running fine: what went dark was the upload, not the bus. We keep the rule because nothing visible at 07:45 tells a buffering tracker apart from a dead bus, and in Jun 15–16 history no active trip ever went more than ~60 s between pings, so the rule doesn't fire on normal mornings.
 - **Cost:** a needless call, borne by the depot. Catching a dark bus 3 min in, rather than 10, saves riders up to 7 min of not knowing.
 - **What would flip it:** a 4th morning showing routine 3–5 min dropouts on a route. Then make the threshold per-route.
 
@@ -153,7 +153,7 @@ The tests pin each of these.
 
 ## D15 – Route verdict = most severe trip verdict; every trip listed in the note
 
-- **Breaks on:** **Route 21** has two trips. If TRIP_018 needed CALL_DRIVER while TRIP_019 was 8 min late, the route row would say CALL_DRIVER and TRIP_019's riders' push would live only in the note.
+- **Breaks on:** **Route 21 at 07:45**. The route row says `HOLD` (both trips are on time), but TRIP_018's riders were shown ETAs 19 min early, and two of them are still waiting: **R-1067 at S-2105** (told 07:32, timetable 07:51) and **R-1210 at S-2106** (told 07:41, timetable 08:00). They need an ETA resend now, and that action exists only in the note. A reader scanning the verdict column sees "do nothing". We keep the rule because the brief's table is one row per route, and the alternative, a route-wide push, would hit TRIP_019's 6 correctly-promised riders.
 - **Cost:** a slower push for the second trip's riders. Ops still sees it, because the note names it.
 - **What would flip it:** a board that supports one row per trip. Then it should show trips, not routes.
 
