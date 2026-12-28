@@ -13,7 +13,7 @@ from pipeline import config
 from pipeline.__main__ import build
 from pipeline.raw import write_manifest
 
-PING = "{pid},V-11,5,19.2183,72.9781,5,{rec},{rcv}\n"
+PING = "{pid},V-11,5,{lat},{lon},0,{rec},{rcv}\n"
 
 
 class D8Assignment(unittest.TestCase):
@@ -26,9 +26,20 @@ class D8Assignment(unittest.TestCase):
         # and TRIP_900 (08:30 start, -30 -> 08:00) overlap between 08:00 and 08:49.
         with open(data / "trips.csv", "a", encoding="utf-8", newline="") as f:
             f.write("TRIP_900,9,V-11,2026-06-15,2026-06-15 08:30:00+05:30,2026-06-15 09:25:00+05:30,inbound\n")
+        # Park each crafted ping at V-11's real fix just before it, so JUMP (D2) doesn't fire.
+        import csv
+        with open(data / "gps_pings.csv", encoding="utf-8") as f:
+            v11 = [r for r in csv.DictReader(f) if r["vehicle_id"] == "V-11" and r["recorded_at"].startswith("2026-06-15")]
+
+        def at(rec):
+            prev = [r for r in v11 if r["recorded_at"] < rec][-1]
+            return dict(lat=prev["lat"], lon=prev["lon"])
+
         with open(data / "gps_pings.csv", "a", encoding="utf-8", newline="") as f:
-            f.write(PING.format(pid="P-7000001", rec="2026-06-15 08:05:00+05:30", rcv="2026-06-15 08:05:02+05:30"))  # nearer TRIP_001? |08:05-06:54|=71m vs 25m -> TRIP_900
-            f.write(PING.format(pid="P-7000002", rec="2026-06-15 11:00:00+05:30", rcv="2026-06-15 11:00:02+05:30"))  # outside every window
+            # 08:05 is in both windows; |08:05-06:54| = 71 min vs |08:05-08:30| = 25 min -> TRIP_900
+            f.write(PING.format(pid="P-7000001", **at("2026-06-15 08:05:00"), rec="2026-06-15 08:05:00+05:30", rcv="2026-06-15 08:05:02+05:30"))
+            # 11:00 is outside every window
+            f.write(PING.format(pid="P-7000002", **at("2026-06-15 11:00:00"), rec="2026-06-15 11:00:00+05:30", rcv="2026-06-15 11:00:02+05:30"))
         cls.manifest = cls.tmp / "manifest.json"
         write_manifest(data, cls.manifest)
         cls._saved = (config.OUT_DIR, config.DB_PATH)
