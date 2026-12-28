@@ -1,0 +1,2 @@
+# Raw data must stay byte-identical so the SHA-256 manifest holds on every checkout (REQ-ENG-2)
+bundle/data/*.csv -text
