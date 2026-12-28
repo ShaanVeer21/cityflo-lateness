@@ -15,7 +15,7 @@ Priya: here is the 07:45 wall and why. Each consequential call below has four pa
 
 **Worry-order (D17):** 14 → 11 → 17 → 12 → 9 → 21, ranked by riders still waiting past their ETA, then how long the problem has lasted. Route 14 is first *because* we can't see it. One call either clears it, or finds the worst problem on the board. Route 11 is the most certain problem (a bus that never left), so it's the call to make if Route 14's driver answers "all fine".
 
-**What an agent on autopilot would have shipped instead:**
+**What an agent on autopilot would likely have shipped instead** (an inference, not observed):
 - Route 14 `HOLD`, from reading `recorded_at` and so using data from 08:27–09:14.
 - Route 21 `PUSH_LATE 19` to every rider, from trusting the app's promises.
 - Route 11 `PUSH_LATE 59`.
@@ -23,6 +23,22 @@ Priya: here is the 07:45 wall and why. Each consequential call below has four pa
 - Route 21 without V-09.
 
 The tests pin each of these.
+
+## Where this agent was confidently wrong in this session, and who caught it
+
+All of these are in the transcript and in the git history.
+
+| # | What the agent (Claude) asserted or did | How it was caught | Effect |
+|---|---|---|---|
+| 1 | Told me `promised_eta` **equals** the timetable interpolated by distance. This was checked on 2 of 19 trips. I built D9 ("late = behind the promise") on that claim. | The integrity check I required in D0 ("data quality checks, integrity checks") failed on TRIP_017 the moment D9 was built. The agent then found **12 contradicting promises**. | D9 was re-decided as D9-bis. Without it, Route 21 would have got a false `PUSH_LATE 19` to all its riders, including TRIP_019's. |
+| 2 | Proposed the worry-order **11 → 17 → 14**, with "6 riders past promise" on Route 17. | Those 6 were inflated by the bad TRIP_017 promises (#1). My D17 rule, applied literally to timetable-based counts, gives **14 → 11 → 17**. The agent flagged the difference before implementing it. | The ranking now follows the stated rule, not the agent's judgement. |
+| 3 | Described the ID collision and the replayed ping as **two separate problems**. | The agent found they're **one row** (src 4465) while building D3. | Corrected before D3 was recorded. |
+| 4 | **Committed D8 with a failing test.** The shell pipe hid the exit code. | Caught by the agent on the next run. Fixed in a separate commit (`c770f74`), not by rewriting history. | Every commit after that runs tests with `pipefail`. |
+| 5 | Wrote that V-03 left the origin at **07:20:41**. | The agent re-checked it before finalising: actually 07:20:23 (first movement) and 07:21:02 (past 2 % of the route). | Corrected in D9-bis. |
+| 6 | Wrote "max normal ping gap **~60 s**" in D11. | Re-measured during the audit you asked for: **40 s** (99th percentile 23 s). | Corrected in D11. |
+| 7 | Ledger anchors were **off by one** ("turn 8" for a turn-7 message). | Recomputed from the raw transcript before submission. Each anchor now carries the message uuid and timestamp. | Every quote verified verbatim. |
+| 8 | Ledger D9-bis said "I switched the baseline", overclaiming my role. | My audit request ("is there anything… we should avoid"). | Reworded: the agent recommended (b), and I agreed. |
+| 9 | Used `~` on a Python bool when filtering waiting riders. It gave the right answer only by integer accident. | A deprecation warning in the test run. | Fixed before the verdict commit. |
 
 ## Time spent and what I'd do next (D19)
 
