@@ -14,6 +14,7 @@ import duckdb
 
 from . import config
 from .raw import IntegrityError, load_raw, table_fingerprint, verify_manifest, write_manifest
+from .staging import check_conservation, stage_pings, stage_reference
 
 
 def build(data: Path, manifest: Path) -> dict:
@@ -23,10 +24,18 @@ def build(data: Path, manifest: Path) -> dict:
         config.DB_PATH.unlink()  # rebuild from scratch every run (REQ-STK-4)
     con = duckdb.connect(str(config.DB_PATH))
     try:
-        counts = load_raw(con, data)
+        con.execute("SET TimeZone = 'Asia/Kolkata'")  # deterministic rendering of TIMESTAMPTZ
+        load_raw(con, data)
+        stage_reference(con)
+        reason_counts = stage_pings(con)
+        conservation = check_conservation(con)
+        quarantined = [dict(zip(["src_row", "ping_id", "vehicle_id", "reasons", "off_route_m"], r)) for r in con.execute(
+            "SELECT _src_row, ping_id, vehicle_id, reasons, round(off_route_m, 1) FROM quarantine_gps_pings ORDER BY _src_row").fetchall()]
         tables = [r[0] for r in con.execute("SELECT table_name FROM duckdb_tables() ORDER BY table_name").fetchall()]
         report = {
             "raw_manifest": pinned,
+            "dq": {"ping_conservation": conservation, "quarantine_reason_counts": reason_counts,
+                   "quarantined_pings": quarantined},
             "tables": {t: {"rows": con.execute(f"SELECT count(*) FROM {t}").fetchone()[0],
                            "fingerprint": table_fingerprint(con, t)} for t in tables},
         }
@@ -48,6 +57,7 @@ def main(argv=None) -> int:
             print(json.dumps(write_manifest(a.data, a.manifest), indent=2))
         else:
             r = build(a.data, a.manifest)
+            print(json.dumps(r["dq"], indent=2, default=str))
             for t, v in r["tables"].items():
                 print(f"{t:20s} {v['rows']:>6} rows  {v['fingerprint']}")
     except IntegrityError as e:

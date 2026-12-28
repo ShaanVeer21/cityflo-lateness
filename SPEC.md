@@ -23,3 +23,17 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-STK-3 | `raw_*` = the CSV loaded **as-is, every column VARCHAR**, plus `_src_row` (1-based data row in the file). No parsing, no filtering. |
 | REQ-STK-4 | The database file `out/cityflo.duckdb` is deleted and rebuilt on every run, and can be opened afterwards for ad-hoc SQL. |
 | REQ-STK-5 | Single entry point: `python -m pipeline build --data <dir>`. It works on any data folder of the same shape (e.g. the live-round 4th morning). |
+
+## §2 Ping validation and quarantine (D2)
+
+| id | requirement |
+|---|---|
+| REQ-DQ-1 | A ping row that fails **any** check is quarantined **whole**; partially valid rows are not kept. |
+| REQ-DQ-2 | `BAD_TS`: `recorded_at` or `received_at` does not match `YYYY-MM-DD HH:MM:SS+05:30` **and** parse as a real time. |
+| REQ-DQ-3 | `SPEED_RANGE`: `speed_kmph` is not a number in [0, 100]. |
+| REQ-DQ-4 | `OFF_ROUTE`: position is more than 500 m from every stop polyline of the routes the vehicle is scheduled on, or lat/lon is not numeric. |
+| REQ-DQ-5 | `JUMP`: implied speed from the vehicle's last *retained* ping (device-clock order) is above 100 km/h, or the time step is zero with a position change. Only rows passing REQ-DQ-2..4 are considered, and a flagged row never becomes the anchor. |
+| REQ-DQ-6 | A row carries **every** reason code that applies (array). |
+| REQ-DQ-7 | `quarantine_gps_pings` holds the raw row **verbatim** (VARCHAR columns + `_src_row`) plus `reasons` and `off_route_m`. Nothing is edited or deleted. |
+| REQ-DQ-8 | Conservation: raw = staged + quarantined, with no row in both and no quarantined value differing from raw. Otherwise the build fails. |
+| REQ-DQ-9 | Reference tables (routes, stops, trips, bookings) are strictly typed. Any cast failure fails the build (a timetable can't be partially trusted). |

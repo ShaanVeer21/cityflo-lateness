@@ -17,3 +17,15 @@ Each decision has four parts: **rule**, **case it breaks on**, **cost and who be
 - **Breaks on:** the ping → distance-along-route projection (polyline math) is done in numpy, not SQL. That one step can't be read as a view; its result is written back as a table so it can still be queried.
 - **Cost:** one dependency (`duckdb` 2.0.1). If it's missing at the live round, nothing runs. Mitigated by a pinned `requirements.txt`.
 - **What would flip it:** much more data, or concurrent users (→ Postgres), or a requirement for zero dependencies (→ pandas only).
+
+## D2 – Quarantine the whole ping row on any failed check (BAD_TS, SPEED_RANGE, OFF_ROUTE, JUMP)
+
+- **Rule:** A ping is quarantined whole if any of these holds: a timestamp isn't strictly `YYYY-MM-DD HH:MM:SS+05:30`; speed isn't in [0, 100] km/h; it's more than 500 m from the vehicle's route polylines; or it implies more than 100 km/h from the vehicle's last retained ping. All applicable codes are kept. The quarantined row is stored verbatim. Thresholds live in `pipeline/config.py`.
+- **Result on this extract:** 5 of 4,465 quarantined.
+  - P-0001797: BAD_TS (`06:60:23`).
+  - P-0003148, 3149, 3150: SPEED_RANGE + OFF_ROUTE (V-11 teleports, 55–76 km away).
+  - P-0003995: SPEED_RANGE (−3.8 km/h).
+  - JUMP fires on nothing in the real data; it's covered by a crafted test case.
+- **Breaks on:** **P-0003995** (V-05, 06:56:58 on the 17th). Its position is 10 m from the route and fits its neighbours exactly; only the speed field is bad. We throw away a good position. We keep the rule because "partially valid" rows force every later query to know which fields to trust, and V-05 has a ping every ~20 s around it, so no position information is lost in practice.
+- **Cost:** about 1 ping in 900 lost. Nobody pays for it at the 07:45 read: the nearest retained ping is 23 s away. The risk avoided is a teleport placing a bus 55 km away and producing a fake "late"/"dark" verdict, which riders would pay for.
+- **What would flip it:** quarantine starting to remove a large share of a trip's pings because one field is bad. For example, a device that always reports speed −1 but has good positions. Then per-field quarantine is worth the complexity. The DQ report would show this as a high per-vehicle quarantine rate.

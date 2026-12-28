@@ -15,3 +15,11 @@ RAW_FILES = {
     "bookings": ["booking_id", "trip_id", "rider_id", "boarding_stop_id", "booked_at", "promised_eta"],
     "gps_pings": ["ping_id", "vehicle_id", "operator_id", "lat", "lon", "speed_kmph", "recorded_at", "received_at"],
 }
+
+# --- D2: ping validation (quarantine whole row on any failure) ---
+TS_REGEX = r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\+05:30$"  # strict: IST offset required
+TS_FORMAT = "%Y-%m-%d %H:%M:%S%z"
+SPEED_MIN_KMPH = 0.0
+SPEED_MAX_KMPH = 100.0
+OFF_ROUTE_MAX_M = 500.0
+JUMP_MAX_KMPH = 100.0
