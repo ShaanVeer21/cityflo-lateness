@@ -42,7 +42,7 @@ All of these are in the transcript and in the git history.
 
 ## Time spent and what I'd do next (D19)
 
-- **Measured:** this Claude Code session runs 11:06–12:44 UTC on 2026-12-28 (≈1 h 40 min, including ~10 min of job-application setup). The candidate's own estimate was "approximately 8 hours (to be verified against actual working time)". The session timestamps don't support 8 h of in-session work; any difference is reading and thinking outside the session. Within the 10 h box either way.
+- **Measured:** this Claude Code session runs 11:06–13:00 UTC on 2026-12-28 (≈1 h 54 min up to the push, including ~10 min of job-application setup and the pre-submission audit). The candidate's own estimate was "approximately 8 hours (to be verified against actual working time)". The session timestamps don't support 8 h of in-session work; any difference is reading and thinking outside the session. Within the 10 h box either way.
 - **Next, in order:**
   1. Calibrate the dark threshold per route from more history; 2 days is thin.
   2. A "buffering" signal to separate a backlogged tracker from a dead bus. This would have turned Route 14 into `NO_VERDICT` + a tracking ticket.
