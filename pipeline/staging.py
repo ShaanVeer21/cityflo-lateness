@@ -87,6 +87,11 @@ def stage_pings(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
             off[np.asarray(idx)] = np.minimum(off[np.asarray(idx)], d)
     p["off_route_m"] = off
     flag(~(off <= C.OFF_ROUTE_MAX_M), "OFF_ROUTE")
+    # DUPLICATE (D3): same physical fix = natural key (vehicle_id, recorded_at, lat, lon), among rows
+    # that passed the checks above. Keep earliest received_at, tie-break lowest _src_row.
+    ok = np.array([not r for r in reasons])
+    ranked = p[ok].sort_values(["vehicle_id", "rec_s", "lat", "lon", "rcv_s", "_src_row"])
+    flag(p.index.isin(ranked.index[ranked.duplicated(["vehicle_id", "rec_s", "lat", "lon"], keep="first")]), "DUPLICATE")
     # JUMP: implied speed from the last retained ping of the same vehicle (device-clock order).
     # Only rows that passed the other checks take part; a flagged row never becomes the anchor.
     ok = np.array([not r for r in reasons])
@@ -119,7 +124,7 @@ def stage_pings(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
         FROM raw_gps_pings r JOIN _checks c USING (_src_row)
         WHERE c.n_reasons = 0 ORDER BY r._src_row""")
     con.unregister("_checks")
-    return {code: int(sum(code in r for r in reasons)) for code in ["BAD_TS", "SPEED_RANGE", "OFF_ROUTE", "JUMP"]}
+    return {code: int(sum(code in r for r in reasons)) for code in C.REASON_CODES}
 
 
 def check_conservation(con: duckdb.DuckDBPyConnection) -> dict:
@@ -135,3 +140,23 @@ def check_conservation(con: duckdb.DuckDBPyConnection) -> dict:
     if raw != stg + q or overlap or altered:
         raise IntegrityError(f"ping conservation failed: raw={raw} stg={stg} quarantine={q} overlap={overlap} altered={altered}")
     return {"raw": raw, "staged": stg, "quarantined": q}
+
+
+def id_collisions(con: duckdb.DuckDBPyConnection) -> list[dict]:
+    """Warning (D3): ping_id values carried by more than one raw row. Not an error; _src_row is the key."""
+    rows = con.execute("""
+        SELECT r.ping_id, r._src_row, r.vehicle_id, r.recorded_at,
+               CASE WHEN q._src_row IS NULL THEN 'staged' ELSE 'quarantined:' || array_to_string(q.reasons, '+') END
+        FROM raw_gps_pings r LEFT JOIN quarantine_gps_pings q USING (_src_row)
+        WHERE r.ping_id IN (SELECT ping_id FROM raw_gps_pings GROUP BY ping_id HAVING count(*) > 1)
+        ORDER BY r.ping_id, r._src_row""").fetchall()
+    return [dict(zip(["ping_id", "src_row", "vehicle_id", "recorded_at", "status"], r)) for r in rows]
+
+
+def check_keys(con: duckdb.DuckDBPyConnection) -> None:
+    """Integrity (D3): _src_row is unique in staging, and no natural-key duplicates survive."""
+    dup_src = con.execute("SELECT count(*) - count(DISTINCT _src_row) FROM stg_gps_pings").fetchone()[0]
+    dup_nat = con.execute("""SELECT count(*) FROM (SELECT 1 FROM stg_gps_pings
+        GROUP BY vehicle_id, recorded_at, lat, lon HAVING count(*) > 1)""").fetchone()[0]
+    if dup_src or dup_nat:
+        raise IntegrityError(f"key integrity failed: duplicate _src_row={dup_src}, natural-key groups={dup_nat}")

@@ -37,3 +37,12 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-DQ-7 | `quarantine_gps_pings` holds the raw row **verbatim** (VARCHAR columns + `_src_row`) plus `reasons` and `off_route_m`. Nothing is edited or deleted. |
 | REQ-DQ-8 | Conservation: raw = staged + quarantined, with no row in both and no quarantined value differing from raw. Otherwise the build fails. |
 | REQ-DQ-9 | Reference tables (routes, stops, trips, bookings) are strictly typed. Any cast failure fails the build (a timetable can't be partially trusted). |
+
+## §3 Identity and duplicates (D3)
+
+| id | requirement |
+|---|---|
+| REQ-ID-1 | `_src_row` is the unique internal key for pings in every layer. **Downstream joins never use `ping_id`.** |
+| REQ-ID-2 | `DUPLICATE`: among pings passing REQ-DQ-2..4, rows sharing the natural key `(vehicle_id, recorded_at, lat, lon)` are one physical fix. Keep the earliest `received_at`, tie-breaking on the lowest `_src_row`; quarantine the others verbatim with `DUPLICATE`. Dedup runs before the JUMP check. |
+| REQ-ID-3 | `ID_COLLISION` (warning, not quarantine): every raw row whose `ping_id` appears more than once is listed in the DQ report with its staged/quarantined status. Legitimate rows sharing an ID are both kept. |
+| REQ-ID-4 | Integrity: staging has unique `_src_row` and no natural-key duplicates. Otherwise the build fails. |
