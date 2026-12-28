@@ -46,3 +46,11 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-ID-2 | `DUPLICATE`: among pings passing REQ-DQ-2..4, rows sharing the natural key `(vehicle_id, recorded_at, lat, lon)` are one physical fix. Keep the earliest `received_at`, tie-breaking on the lowest `_src_row`; quarantine the others verbatim with `DUPLICATE`. Dedup runs before the JUMP check. |
 | REQ-ID-3 | `ID_COLLISION` (warning, not quarantine): every raw row whose `ping_id` appears more than once is listed in the DQ report with its staged/quarantined status. Legitimate rows sharing an ID are both kept. |
 | REQ-ID-4 | Integrity: staging has unique `_src_row` and no natural-key duplicates. Otherwise the build fails. |
+
+## §4 Clocks (D6, D7)
+
+| id | requirement |
+|---|---|
+| REQ-CLK-1 | (D6) A ping is **visible at as-of T** only if `received_at ≤ T`. `--clock recorded` exists only as a labelled counterfactual (`recorded_at ≤ T`) for showing the future-leak. |
+| REQ-CLK-2 | (D7) Event time (where the bus was, and when) is `recorded_at`. |
+| REQ-CLK-3 | (D7) `clock_lag_s = received_at − recorded_at`. `clock_suspect` = lag outside [−30 s, +120 s]. Suspect pings are **flagged, never dropped or modified**, and reported as `CLOCK_SUSPECT` runs per vehicle and day. |

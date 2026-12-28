@@ -24,3 +24,8 @@ SPEED_MAX_KMPH = 100.0
 OFF_ROUTE_MAX_M = 500.0
 JUMP_MAX_KMPH = 100.0
 REASON_CODES = ["BAD_TS", "SPEED_RANGE", "OFF_ROUTE", "DUPLICATE", "JUMP"]
+
+# --- D6/D7: clocks ---
+DEFAULT_CLOCK = "received"            # visibility: ping known iff received_at <= as-of (D6)
+CLOCK_SUSPECT_MIN_S = -30             # recorded_at drives event time (D7); flag (not drop) when
+CLOCK_SUSPECT_MAX_S = 120             # received_at - recorded_at falls outside [-30 s, +120 s]

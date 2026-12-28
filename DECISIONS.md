@@ -37,3 +37,18 @@ Each decision has four parts: **rule**, **case it breaks on**, **cost and who be
 - **Breaks on:** a stationary bus whose device emits two genuine fixes in the same second at identical coordinates would lose one. We keep the rule because the two would carry identical information: same place, same time.
 - **Cost:** none on this data. Without the rule, row 4465 would double-weight V-11's 07:39 position. Keying on `ping_id` instead would have dropped the real V-05 ping. Analytics would bear either error, and it would reach the verdict as a skewed position.
 - **What would flip it:** a source that sends sub-second timestamps, or a device that legitimately re-sends corrected fixes with the same time and a slightly different position. Exact-match dedup would miss those, and we'd need a tolerance-based key.
+
+## D6 – "What we knew at 07:45" = pings with `received_at ≤ as-of`
+
+- **Rule:** A ping exists for the verdict only once our server has received it. `received_at ≤ as-of`, with no exceptions.
+- **Breaks on:** **V-04 / TRIP_016 (Route 14)**. Its 145 pings recorded 06:57–07:44 arrived 08:27–09:14. Seen with hindsight, they show the bus on time (+0.6 min at 75% of the route). Our rule says that at 07:45 the bus had been silent since 06:56:57. We keep the rule because a verdict at 07:45 cannot use information that arrived at 08:27. A replay of this morning that reads `recorded_at` would show Route 14 green, and at 07:45 that would have been a guess.
+- **Cost:** Route 14 gets a precautionary driver call it didn't need (D14). The depot bears that: one call. The alternative, a silent bus treated as fine, would be borne by 6 riders already past their promised time if the bus *had* been in trouble.
+- **What would flip it:** a live feed that streams device-buffered pings with a trustworthy "buffered since" marker. Then a bus with a known upload backlog could be treated as "late data", not "dark".
+
+## D7 – Event time = `recorded_at`; flag CLOCK_SUSPECT outside [−30 s, +120 s], never drop
+
+- **Rule:** Positions are placed in time by the device clock. `received_at − recorded_at` outside [−30 s, +120 s] sets `clock_suspect`. The ping stays and is reported.
+- **Result:** exactly 145 pings flagged: V-04 on the 17th, `_src_row` 3829–3973, lag exactly 5,400 s. Every other ping in the extract lags 1–4 s.
+- **Breaks on:** the constant 5,400 s offset could just as well be a **device clock 90 min slow** as a 90-min upload delay. If the device clock is wrong, `recorded_at` is the wrong clock and the bus was really at those positions at 08:27–09:14, i.e. 90 min late. The data alone can't tell these apart. What argues for an upload delay: the positions continue smoothly from the 06:56 ping with no 90-min gap in the device clock, and the bus covered the route at a normal pace for 06:57–07:44 timetable times. We keep `recorded_at` and flag; under D6 these pings are invisible at 07:45 either way.
+- **Cost:** none at 07:45. On a later re-run (e.g. as-of 09:00) the flag is what stops anyone from trusting V-04's timeline unexamined.
+- **What would flip it:** evidence that V-04's device clock was off, for example from the vendor or a second sensor. Then event time for suspect runs would come from `received_at − typical lag`.

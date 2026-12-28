@@ -120,7 +120,9 @@ def stage_pings(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
         CREATE TABLE stg_gps_pings AS
         SELECT r._src_row, r.ping_id, r.vehicle_id, CAST(r.operator_id AS INTEGER) operator_id,
                CAST(r.lat AS DOUBLE) lat, CAST(r.lon AS DOUBLE) lon, CAST(r.speed_kmph AS DOUBLE) speed_kmph,
-               {_ts('r.recorded_at')} recorded_at, {_ts('r.received_at')} received_at, c.off_route_m
+               {_ts('r.recorded_at')} recorded_at, {_ts('r.received_at')} received_at, c.off_route_m,
+               epoch({_ts('r.received_at')}) - epoch({_ts('r.recorded_at')}) AS clock_lag_s,
+               NOT (clock_lag_s BETWEEN {C.CLOCK_SUSPECT_MIN_S} AND {C.CLOCK_SUSPECT_MAX_S}) AS clock_suspect
         FROM raw_gps_pings r JOIN _checks c USING (_src_row)
         WHERE c.n_reasons = 0 ORDER BY r._src_row""")
     con.unregister("_checks")
@@ -160,3 +162,12 @@ def check_keys(con: duckdb.DuckDBPyConnection) -> None:
         GROUP BY vehicle_id, recorded_at, lat, lon HAVING count(*) > 1)""").fetchone()[0]
     if dup_src or dup_nat:
         raise IntegrityError(f"key integrity failed: duplicate _src_row={dup_src}, natural-key groups={dup_nat}")
+
+
+def clock_suspects(con: duckdb.DuckDBPyConnection) -> list[dict]:
+    """Warning (D7): runs of clock-suspect pings per vehicle and day (flagged, never dropped)."""
+    rows = con.execute("""
+        SELECT vehicle_id, CAST(CAST(recorded_at AS DATE) AS VARCHAR) d, count(*) n, min(_src_row), max(_src_row),
+               min(clock_lag_s), max(clock_lag_s)
+        FROM stg_gps_pings WHERE clock_suspect GROUP BY ALL ORDER BY ALL""").fetchall()
+    return [dict(zip(["vehicle_id", "date", "pings", "first_src_row", "last_src_row", "min_lag_s", "max_lag_s"], r)) for r in rows]
