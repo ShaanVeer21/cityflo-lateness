@@ -85,3 +85,9 @@ Each requirement traces to a decision in `DECISIONS.md` (Dn). Code must satisfy 
 | REQ-V-6 | (D17) Riders are counted as distinct `rider_id` per trip. *Waiting* = boarding stop ahead of the bus's last known position on a started, unfinished trip. *Past ETA* = waiting and `effective_eta ≤ T` (REQ-LATE-4). |
 | REQ-V-7 | (D17) Worry-order: riders past ETA (sum over the route's trips) ↓, then problem duration ↓, then severity ↓, then route id ↑. |
 | REQ-V-8 | Outputs `out/verdicts_<asof>_<clock>.csv` and `out/trip_state_<asof>_<clock>.csv` are deterministic. A re-run gives byte-identical files. |
+
+## §8 CLI scope (audit fix 4)
+
+| id | requirement |
+|---|---|
+| REQ-STK-6 | `--route N` (repeatable) limits the printed table to those routes. Worry ranks stay board-wide, and the CSV outputs always hold every route. An unknown route for that service date fails with a message (non-zero exit). |

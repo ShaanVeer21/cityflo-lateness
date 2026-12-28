@@ -72,6 +72,8 @@ def main(argv=None) -> int:
     ap.add_argument("--data", type=Path, default=config.DEFAULT_DATA)
     ap.add_argument("--manifest", type=Path, default=config.DEFAULT_MANIFEST)
     ap.add_argument("--asof", help='e.g. "2026-06-17 07:45:00+05:30" (offset required)')
+    ap.add_argument("--route", type=int, action="append",
+                    help="show only this route (repeatable); ranks stay board-wide, CSVs keep every route")
     ap.add_argument("--clock", choices=["received", "recorded"], default=config.DEFAULT_CLOCK,
                     help="received = what the system knew (D6); recorded = hindsight counterfactual only")
     a = ap.parse_args(argv)
@@ -92,7 +94,13 @@ def main(argv=None) -> int:
                   f"PROMISE_MISMATCH={len(r['model']['PROMISE_MISMATCH'])}")
             if "verdicts" in r:
                 print(f"\nAs of {asof} (clock={a.clock})")
-                for v in r["verdicts"].itertuples():
+                shown = r["verdicts"]
+                if a.route:
+                    unknown = sorted(set(a.route) - set(shown.route))
+                    if unknown:
+                        raise SystemExit(f"no trips on {asof.date()} for route(s) {unknown}")
+                    shown = shown[shown.route.isin(a.route)]
+                for v in shown.itertuples():
                     print(f"{v.worry_rank}. Route {v.route} {v.route_name}: {v.verdict}  "
                           f"[{v.riders_past_eta} riders past ETA, {v.problem_min} min]\n   {v.note}")
     except IntegrityError as e:

@@ -28,6 +28,8 @@ python -m pipeline build --data path/to/day4 --manifest day4_manifest.json --aso
 ```
 A changed, missing or extra raw file stops the build (exit 2) before anything is computed.
 
+One route only (the rank stays board-wide): add `--route 12` (repeatable).
+
 ## Applying a new constraint
 Every threshold lives in `pipeline/config.py`: push threshold, stability window, dark and not-departed limits, the early band, the trip window, the clock tolerance, and promise-mismatch tolerance. Change it there, re-run, and record the change in `DECISIONS.md` / `decisions.jsonl`.
 
