@@ -128,7 +128,7 @@ The tests pin each of these.
 
 ## D11 – Dark = no ping for ≥ 3 min during an active trip
 
-- **Breaks on:** **TRIP_016 (Route 14, V-04)**. The rule marks it dark from 06:59:57, 3 min after its last received ping (06:56:57), and at 07:45 it has been dark 48 min. The 145 pings that arrived 08:27–09:14 show the device was recording normally every ~20 s the whole time, and the bus was on time. So the rule fires on a bus that was running fine: what went dark was the upload, not the bus. We keep the rule because nothing visible at 07:45 tells a buffering tracker apart from a dead bus, and in Jun 15–16 history no active trip ever went more than ~60 s between pings, so the rule doesn't fire on normal mornings.
+- **Breaks on:** **TRIP_016 (Route 14, V-04)**. The rule marks it dark from 06:59:57, 3 min after its last received ping (06:56:57), and at 07:45 it has been dark 48 min. The 145 pings that arrived 08:27–09:14 show the device was recording normally every ~20 s the whole time, and the bus was on time. So the rule fires on a bus that was running fine: what went dark was the upload, not the bus. We keep the rule because nothing visible at 07:45 tells a buffering tracker apart from a dead bus, and in Jun 15–16 history no trip ever went more than 40 s between pings (99th percentile 23 s), so the rule doesn't fire on normal mornings.
 - **Cost:** a needless call, borne by the depot. Catching a dark bus 3 min in, rather than 10, saves riders up to 7 min of not knowing.
 - **What would flip it:** a 4th morning showing routine 3–5 min dropouts on a route. Then make the threshold per-route.
 
